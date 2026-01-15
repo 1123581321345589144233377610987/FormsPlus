@@ -6,6 +6,7 @@ import io
 def makePraiseList(people, personShameList):
     praiseList=[]
     for i in people:
+        i=" ".join(i)
         if i not in personShameList:
             praiseList.append(i)
     return praiseList
@@ -20,7 +21,7 @@ def writeList(people, type):
     st.title(title)
 
     for i in people:
-        if(isinstance(i, list)):
+        if(isinstance(i, (list,tuple))):
             i=" ".join(i)
         st.write(i)
 
@@ -100,6 +101,12 @@ def load(service, name, group, key):
             newcol[i["name"]]=True
         else:
             file.to_csv("".join(["single_files/",i["name"],".csv"]))
+        if("Timestamp" in cols):
+            file["".join(["timestamp_",i["name"]])]=file["Timestamp"]
+            file.drop("Timestamp",axis=1,inplace=True)
+        #testing
+        #st.write(list(file))
+
         merged=merged.merge(file, on=key, how='outer')
     for i in group:
         if(newcol[i["name"]]==True):
@@ -116,19 +123,9 @@ def load(service, name, group, key):
 def display(merged):
     st.dataframe(data=merged)
 
-def view(service, name, group):
-    key=["First Name", "Last Name"]
-    result=load(service, name, group, key)
-    newcol=result[0]
-    merged=result[1]
-    csv=result[2]
-    st.download_button(label="Download Table", data=csv, file_name="".join([name,".csv"]), mime="text/csv",on_click="ignore")
+@st.fragment
+def fragment(people,formList,personList,praiseList,merged):
     selected=st.segmented_control(label=" ",options=["Shame (By Form)", "Shame (By Person)", "Praise", "All", "View Table"], default="Shame (By Form)")
-    indexed=merged.set_index(key)
-    people = indexed.index.unique().tolist()
-    formList=makeShameList(merged,newcol, group, key)
-    personList=makePersonShameList(formList)
-    praiseList=makePraiseList(people,personList)
     match selected:
         case "Shame (By Form)":
             writeShame(formList,"form")
@@ -140,3 +137,18 @@ def view(service, name, group):
             writeList(people, "all")
         case "View Table":
             display(merged)
+
+
+def view(service, name, group):
+    key=["First Name", "Last Name"]
+    result=load(service, name, group, key)
+    newcol=result[0]
+    merged=result[1]
+    csv=result[2]
+    st.download_button(label="Download Table", data=csv, file_name="".join([name,".csv"]), mime="text/csv",on_click="ignore")
+    indexed=merged.set_index(key)
+    people = indexed.index.unique().tolist()
+    formList=makeShameList(merged,newcol, group, key)
+    personList=makePersonShameList(formList)
+    praiseList=makePraiseList(people,personList)
+    fragment(people,formList,personList,praiseList,merged)
